@@ -1,19 +1,20 @@
 # task-tracker-cli
 
-CLI-утилита для управления и фильтрации списка задач. 
+CLI-утилита для фильтрации и анализа списка задач в формате JSON.
 
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Tests](https://img.shields.io/badge/Tests-16%20passed-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-60%20passed-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-93%25-brightgreen)
 ![GitHub](https://img.shields.io/badge/GitHub-lio--21%2Ftask--tracker--cli-black)
 
 Ссылка на репозиторий: [https://github.com/lio-21/task-tracker-cli](https://github.com/lio-21/task-tracker-cli)
 
-## Вариант и предметная область
+## Описание и формат данных
 
-- **Предметная область и формат данных:** задачи (Task Tracker)
+- **Предметная область:** задачи (Task Tracker)
 - **Тип данных на входе:** `list[dict]` — список словарей с полями `name`, `priority`, `status`, `days_left`
-- **Формат файла:** `.json` — выбран потому, что каждая задача является записью с несколькими полями, а не плоским текстом или числом
+- **Формат файла:** `.json` — каждая задача является записью с несколькими полями, а не плоским текстом или числом
 - **Параметры фильтрации CLI:**
   - `--min-priority` (`int`) — минимальный приоритет задачи
   - `--status` (`str`) — статус задачи (`open`, `done` и т. п.)
@@ -21,50 +22,63 @@ CLI-утилита для управления и фильтрации спис�
 
 ## Структура проекта
 
-```text
-task-tracker-cli/
-├── main.py                    # CLI: argparse, pathlib, коды выхода, лог
-├── data/
-│   ├── input.json             # входные задачи
-│   ├── output.json            # результат запуска (не коммитится)
-│   └── app.log                # журнал работы (не коммитится)
-├── examples/
-│   └── demo_usage.sh          # примеры запуска
-├── src/
-│   └── tasktracker/
-│       ├── __init__.py        # __version__, публичный API
-│       ├── factories/         # Задание 1 ЛР8: фабрики-замыкания
-│       ├── decorators/        # Задание 2 ЛР8: @log_calls, @count_calls, @retry
-│       ├── analyzers/         # Задание 3 ЛР8: TaskBoard
-│       └── pipeline/          # Задание 4 ЛР8: TaskPipeline
-├── tests/                     # 16 unittest-тестов
-├── README.md
-├── LICENSE                    # MIT
-├── requirements.txt           # только стандартная библиотека
-└── .gitignore
-```
+    task-tracker-cli/
+    ├── main.py                      # CLI: argparse, pathlib, коды выхода, логирование
+    ├── data/
+    │   ├── input.json               # входные задачи
+    │   ├── output.json              # результат запуска (не коммитится)
+    │   └── app.log                  # журнал работы (не коммитится)
+    ├── examples/
+    │   ├── demo_usage.sh            # примеры запуска
+    │   ├── bug_fixed.py             # исправленный отладочный скрипт
+    │   └── profile_demo.py          # профилирование cProfile и timeit
+    ├── src/
+    │   └── tasktracker/
+    │       ├── __init__.py          # __version__, публичный API
+    │       ├── logger.py            # настройка logging
+    │       ├── factories/           # фабрики-замыкания
+    │       ├── decorators/          # @log_calls, @count_calls, @retry
+    │       ├── analyzers/           # класс TaskBoard
+    │       └── pipeline/            # класс TaskPipeline
+    ├── tests/                       # 60 pytest-тестов
+    │   ├── conftest.py
+    │   ├── test_factories.py
+    │   ├── test_decorators.py
+    │   ├── test_analyzer.py
+    │   ├── test_pipeline.py
+    │   ├── test_edge_cases.py
+    │   ├── test_logger.py
+    │   ├── test_main.py
+    │   └── test_bug_fixes.py
+    ├── REPORT.md                    # отчёт об отладке и профилировании
+    ├── REPORT_COVERAGE.md           # отчёт о покрытии кода
+    ├── README.md
+    ├── LICENSE                      # MIT
+    ├── requirements.txt             # pytest, coverage
+    └── .gitignore
 
 ## Установка и запуск
 
-Требуется Python 3.13. Внешние зависимости не нужны.
+Требуется Python 3.13.
 
-```bash
-# 1. Создать и активировать виртуальное окружение (в PyCharm создаётся автоматически)
-python -m venv .venv
-.\.venv\Scripts\activate
+    # 1. Создать и активировать виртуальное окружение (в PyCharm создаётся автоматически)
+    python -m venv .venv
+    .\.venv\Scripts\activate
 
-# 2. Посмотреть справку
-python main.py --help
+    # 2. Установить зависимости для тестов
+    python -m pip install -r requirements.txt
 
-# 3. Режим process с фильтрами и подробным выводом
-python main.py -i data/input.json -o data/output.json --mode process --min-priority 3 --status open -v
+    # 3. Посмотреть справку
+    python main.py --help
 
-# 4. Режим analyze
-python main.py -i data/input.json --mode analyze --status open
+    # 4. Режим process с фильтрами и подробным выводом
+    python main.py -i data/input.json -o data/output.json --mode process --min-priority 3 --status open -v
 
-# 5. Режим stats
-python main.py -i data/input.json --mode stats --days-left 2
-```
+    # 5. Режим analyze
+    python main.py -i data/input.json --mode analyze --status open
+
+    # 6. Режим stats
+    python main.py -i data/input.json --mode stats --days-left 2
 
 ## Аргументы командной строки
 
@@ -73,7 +87,7 @@ python main.py -i data/input.json --mode stats --days-left 2
 | `--input` | `-i` | `str` | да | — | путь к входному JSON-файлу |
 | `--output` | `-o` | `str` | нет | `data/output.json` | путь к выходному JSON-файлу |
 | `--mode` | `-m` | `str` (`process` / `analyze` / `stats`) | нет | `process` | режим работы |
-| `--verbose` | `-v` | флаг | нет | `False` | подробный вывод шагов |
+| `--verbose` | `-v` | флаг | нет | `False` | подробный вывод (уровень DEBUG) |
 | `--min-priority` | — | `int` | нет | `None` | фильтр по минимальному приоритету |
 | `--status` | — | `str` | нет | `None` | фильтр по статусу |
 | `--days-left` | — | `int` | нет | `None` | фильтр по числу дней до срока |
@@ -83,8 +97,8 @@ python main.py -i data/input.json --mode stats --days-left 2
 
 ## Режимы работы
 
-- **process** — собирает конвейер из фабрик ЛР8 и применяет его к задачам. Без `-v` используется фабрика `create_pipeline`, с `-v` — класс `TaskPipeline` (печатает шаги).
-- **analyze** — применяет фильтры через класс `TaskBoard` и выводит размер, `__str__` и историю операций `history()`.
+- **process** — собирает конвейер из фабрик и применяет его к задачам. Без `-v` используется `create_pipeline`, с `-v` — класс `TaskPipeline` (логирует шаги).
+- **analyze** — применяет фильтры через `TaskBoard` и выводит размер, `__str__` и историю операций `history()`.
 - **stats** — выводит сводную статистику:
   1. всего задач;
   2. открытых (`open`);
@@ -103,65 +117,34 @@ python main.py -i data/input.json --mode stats --days-left 2
 
 ## Логирование
 
-Журнал пишется в `data/app.log` в режиме дозаписи (`"a"`, UTF-8). Формат строки:
-
-```text
-[2026-12-27 18:49:48] [INFO] Загружен файл: data/input.json (307 символов)
-[2026-12-27 18:53:52] [ERROR] Файл не найден: data/no_such.json
-```
-
-## Тесты
-
-```bash
-python -m unittest discover tests -v
-```
-
-Ожидаемый результат: `Ran 16 tests ... OK`.
-
-## Примеры запуска
-
-Готовый набор команд лежит в `examples/demo_usage.sh`.
-
-## Git и история коммитов
-
-Проект ведётся в ветке `main` по Conventional Commits:
-
-- `initial: create project structure`
-- `feat: refactor LR8 code into modular package`
-- `feat: add CLI interface with argparse`
-- `feat: implement file I/O with pathlib and error handling`
-- `test: add unit tests for factories and pipeline`
-- `docs: add README with usage examples`
-
-## Лицензия
-
-MIT — см. файл [LICENSE](LICENSE).
-
-## Логирование
-
-Для вывода сообщений используется стандартный модуль `logging` (настройка — в `src/tasktracker/logger.py`, функция `setup_logging`).
+Используется стандартный модуль `logging` (настройка — в `src/tasktracker/logger.py`, функция `setup_logging`).
 
 - Логи пишутся одновременно в консоль и в файл `data/app.log` (режим дозаписи `"a"`, кодировка UTF-8).
 - Формат строки: `[YYYY-MM-DD HH:MM:SS] [LEVEL] Сообщение`.
 - Уровни:
   - `DEBUG` — шаги конвейера, вызовы `@log_calls`, параметры запуска при `-v`;
-  - `INFO` — загрузка и сохранение файлов, результат режимов `analyze` и `stats`;
-  - `WARNING` — пустой входной файл, не заданы фильтры, повторные попытки в `@retry`;
+  - `INFO` — загрузка/сохранение файлов, результаты режимов `analyze` и `stats`;
+  - `WARNING` — пустой файл, не заданы фильтры, повторные попытки в `@retry`;
   - `ERROR` — ошибки чтения/записи и неверный формат JSON.
-- Без флага `-v` в консоли видны только `INFO`, `WARNING`, `ERROR`.
-- С флагом `-v` в консоль попадают все сообщения, включая `DEBUG`.
+- Без `-v` в консоли видны только `INFO`, `WARNING`, `ERROR`.
+- С `-v` в консоль попадают все сообщения, включая `DEBUG`.
 - В файл `data/app.log` всегда записываются все уровни от `DEBUG` и выше.
+
+Пример строк в файле:
+
+    [2026-12-27 18:49:48] [INFO] Загружен файл: data/input.json (307 символов)
+    [2026-12-27 18:53:52] [ERROR] Файл не найден: data/no_such.json
 
 ## Отладка
 
-Ошибки в коде искались через встроенный отладчик PyCharm:
+Ошибки искались через встроенный отладчик PyCharm:
 
 1. Кликнуть слева от номера строки, чтобы поставить точку останова (breakpoint).
 2. Запустить отладку: `Shift+F9` (или кнопка с жуком).
-3. Выполнять код пошагово: `F8` (Step Over) и `F7` (Step Into).
+3. Выполнять пошагово: `F8` (Step Over) и `F7` (Step Into).
 4. Смотреть значения переменных в панели `Variables` или через `Add to Watches`.
 
-Исправленная версия отладочного скрипта находится в `examples/bug_fixed.py`, проверяющие тесты — в `tests/test_bug_fixes.py`. Подробная таблица найденных ошибок и способов их исправления приведена в `REPORT.md`.
+Исправленная версия отладочного скрипта находится в `examples/bug_fixed.py`, проверяющие тесты — в `tests/test_bug_fixes.py`. Таблица найденных ошибок — в `REPORT.md`.
 
 ## Профилирование
 
@@ -169,10 +152,37 @@ MIT — см. файл [LICENSE](LICENSE).
 
     python examples/profile_demo.py
 
-Скрипт использует `cProfile` (топ функций по cumulative time), `timeit` (для отдельных фильтров и конвейера) и сравнивает время работы режимов `process`, `analyze` и `stats`.
+Скрипт использует `cProfile` (топ функций по cumulative time), `timeit` (отдельные фильтры и конвейер) и сравнивает время работы режимов `process`, `analyze`, `stats`.
 
-Также можно запустить профилирование CLI напрямую через `cProfile`:
+Также можно профилировать CLI напрямую:
 
     python -m cProfile -s cumulative main.py -i data/input.json --mode process --min-priority 3
 
-Результаты замеров и рекомендации по оптимизации находятся в `REPORT.md`.
+Результаты замеров и рекомендации — в `REPORT.md`.
+
+## Тестирование
+
+Тесты написаны на `pytest`. Запуск:
+
+    python -m pytest tests/ -v
+
+Ожидаемый результат: 60 тестов, все проходят.
+
+## Покрытие кода
+
+Измерение покрытия:
+
+    python -m coverage run -m pytest tests/ -v
+    python -m coverage report -m
+
+Текущее покрытие — 93% (TOTAL). Подробный отчёт и анализ — в `REPORT_COVERAGE.md`.
+
+Для генерации HTML-отчёта:
+
+    python -m coverage html
+
+Файл `htmlcov/index.html` открывается в браузере; папка `htmlcov/` исключена из Git через `.gitignore`.
+
+## Лицензия
+
+MIT — см. файл [LICENSE](LICENSE).

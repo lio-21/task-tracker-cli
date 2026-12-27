@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Примеры запуска CLI-утилиты task-tracker-cli (ЛР №10, вариант 8 / Closure_2).
+# Примеры запуска CLI-утилиты task-tracker-cli.
 # Запускать из корня проекта: bash examples/demo_usage.sh
 # В Windows те же команды работают в PowerShell (без префикса bash).
 

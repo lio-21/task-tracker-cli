@@ -7,7 +7,7 @@ def create_priority_filter(min_priority: int) -> Callable[[list[dict]], list[dic
     def priority_func(tasks: list[dict]) -> list[dict]:
         result = []
         for task in tasks:
-            if task["priority"] >= min_priority:
+            if task.get("priority", 0) >= min_priority:
                 result.append(task)
         return result
     return priority_func
@@ -17,7 +17,7 @@ def create_status_filter(status: str) -> Callable[[list[dict]], list[dict]]:
     def status_func(tasks: list[dict]) -> list[dict]:
         result = []
         for task in tasks:
-            if task["status"] == status:
+            if task.get("status", "") == status:
                 result.append(task)
         return result
     return status_func
@@ -27,7 +27,7 @@ def create_deadline_filter(days_left: int) -> Callable[[list[dict]], list[dict]]
     def deadline_func(tasks: list[dict]) -> list[dict]:
         result = []
         for task in tasks:
-            if task["days_left"] <= days_left:
+            if task.get("days_left", float("inf")) <= days_left:
                 result.append(task)
         return result
     return deadline_func

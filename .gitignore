@@ -1,6 +1,6 @@
 __pycache__/
 *.py[cod]
-.venv
-.idea
+.venv/
+.idea/
 data/output.json
-data/app.json
+data/app.log

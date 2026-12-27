@@ -1,52 +1,83 @@
-"""Дымовые тесты для декораторов."""
+"""Тесты для декораторов (pytest)."""
 
-import sys
-import unittest
-from pathlib import Path
+import logging
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+import pytest
 
 from tasktracker.decorators import log_calls, count_calls, retry
 
-class TestLogCalls(unittest.TestCase):
-    def test_returns_result(self):
-        @log_calls
-        def add(a, b):
-            return a + b
-        self.assertEqual(add(2, 3), 5)
+def test_log_calls_logs_and_returns_result(caplog):
+    @log_calls
+    def add(a, b):
+        return a + b
 
-class TestCountCalls(unittest.TestCase):
-    def test_counts(self):
-        @count_calls
-        def f():
-            return 1
-        f(); f(); f()
-        self.assertEqual(f.call_count, 3)
+    with caplog.at_level(logging.DEBUG, logger="tasktracker.decorators.tools"):
+        result = add(2, 3)
 
-class TestRetry(unittest.TestCase):
-    def test_retries_then_raises(self):
-        calls = {"n": 0}
+    assert result == 5
+    assert "add" in caplog.text
+    assert "5" in caplog.text
 
-        @retry(times=3)
-        def broken():
-            calls["n"] += 1
-            raise ValueError("boom")
+def test_count_calls_increments_and_is_independent():
+    @count_calls
+    def first():
+        return 1
 
-        with self.assertRaises(ValueError):
-            broken()
-        self.assertEqual(calls["n"], 3)
+    @count_calls
+    def second():
+        return 2
 
-    def test_succeeds_on_second_try(self):
-        calls = {"n": 0}
+    first()
+    first()
+    second()
 
-        @retry(times=3)
-        def flaky():
-            calls["n"] += 1
-            if calls["n"] < 2:
-                raise ValueError("boom")
-            return "ok"
+    assert first.call_count == 2
+    assert second.call_count == 1
 
-        self.assertEqual(flaky(), "ok")
+def test_retry_succeeds_after_failures():
+    calls = {"n": 0}
 
-if __name__ == "__main__":
-    unittest.main()
+    @retry(times=3)
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise ValueError("временная ошибка")
+        return "ok"
+
+    assert flaky() == "ok"
+    assert calls["n"] == 3
+
+def test_retry_raises_after_all_attempts_fail():
+    calls = {"n": 0}
+
+    @retry(times=3)
+    def broken():
+        calls["n"] += 1
+        raise ValueError("постоянная ошибка")
+
+    with pytest.raises(ValueError):
+        broken()
+    assert calls["n"] == 3
+
+def test_decorators_preserve_function_metadata():
+    @log_calls
+    def logged():
+        """Docstring logged."""
+        return 1
+
+    @count_calls
+    def counted():
+        """Docstring counted."""
+        return 2
+
+    times=2
+    def retried():
+        """Docstring retried."""
+        return 3
+
+    assert logged.__name__ == "logged"
+    assert logged.__doc__ == "Docstring logged."
+    assert counted.__name__ == "counted"
+    assert counted.__doc__ == "Docstring counted."
+    assert retried.__name__ == "retried"
+    assert retried.__doc__ == "Docstring retried."

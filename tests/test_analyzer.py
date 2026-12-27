@@ -1,34 +1,28 @@
-"""Дымовые тесты для класса TaskBoard."""
-
-import sys
-import unittest
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+"""Тесты для класса-анализатора TaskBoard (pytest)."""
 
 from tasktracker.analyzers import TaskBoard
-from tasktracker.factories import create_status_filter
+from tasktracker.factories import create_status_filter, create_priority_filter
 
-TASKS = [
-    {"name": "A", "priority": 5, "status": "open", "days_left": 1},
-    {"name": "B", "priority": 1, "status": "done", "days_left": 0},
-    {"name": "C", "priority": 3, "status": "open", "days_left": 2},
-    {"name": "D", "priority": 10, "status": "open", "days_left": 10},
-]
+def test_task_board_len(sample_tasks):
+    board = TaskBoard(list(sample_tasks))
+    assert len(board) == 5
 
-class TestTaskBoard(unittest.TestCase):
-    def test_len(self):
-        board = TaskBoard(list(TASKS))
-        self.assertEqual(len(board), 4)
+def test_task_board_call_filters_and_updates_history(sample_tasks):
+    board = TaskBoard(list(sample_tasks))
+    board(create_status_filter("open"))
+    assert len(board) == 4
+    assert board.history() == ["status_func"]
 
-    def test_str_contains_count(self):
-        board = TaskBoard(list(TASKS))
-        self.assertIn("всего задач", str(board))
+def test_task_board_str_contains_count_and_preview(sample_tasks):
+    board = TaskBoard(list(sample_tasks))
+    text = str(board)
+    assert "TaskBoard" in text
+    assert "всего задач: 5" in text
+    assert "Написать отчёт" in text
+    assert "object at 0x" not in text
 
-    def test_history(self):
-        board = TaskBoard(list(TASKS))
-        board(create_status_filter("open"))
-        self.assertEqual(board.history(), ["status_func"])
-
-if __name__ == "__main__":
-    unittest.main()
+def test_task_board_history_returns_filter_names(sample_tasks):
+    board = TaskBoard(list(sample_tasks))
+    board(create_priority_filter(5))
+    board(create_status_filter("open"))
+    assert board.history() == ["priority_func", "status_func"]

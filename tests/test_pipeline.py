@@ -1,34 +1,27 @@
-"""Дымовые тесты для класса TaskPipeline."""
-
-import sys
-import unittest
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+"""Тесты для класса-конвейера TaskPipeline (pytest)."""
 
 from tasktracker.pipeline import TaskPipeline
-from tasktracker.factories import create_priority_filter, create_status_filter
+from tasktracker.factories import (
+    create_priority_filter,
+    create_status_filter,
+    create_deadline_filter,
+)
 
-TASKS = [
-    {"name": "A", "priority": 5, "status": "open", "days_left": 1},
-    {"name": "B", "priority": 1, "status": "done", "days_left": 0},
-    {"name": "C", "priority": 3, "status": "open", "days_left": 2},
-    {"name": "D", "priority": 10, "status": "open", "days_left": 10},
-]
+def test_task_pipeline_process_applies_filters_in_sequence(sample_tasks):
+    pipeline = TaskPipeline([
+        create_priority_filter(5),
+        create_status_filter("open"),
+        create_deadline_filter(3),
+    ])
+    result = pipeline.process(sample_tasks)
+    names = [t["name"] for t in result]
+    assert names == ["Написать отчёт", "Исправить баг", "Провести код-ревью"]
 
-class TestTaskPipeline(unittest.TestCase):
-    def test_len(self):
-        p = TaskPipeline([create_priority_filter(3), create_status_filter("open")])
-        self.assertEqual(len(p), 2)
+def test_task_pipeline_len():
+    pipeline = TaskPipeline([create_priority_filter(5), create_status_filter("open")])
+    assert len(pipeline) == 2
 
-    def test_iter(self):
-        p = TaskPipeline([create_priority_filter(3)])
-        self.assertEqual(len(list(p)), 1)
-
-    def test_process(self):
-        p = TaskPipeline([create_priority_filter(3), create_status_filter("open")])
-        result = p.process(TASKS)
-        self.assertEqual([t["name"] for t in result], ["A", "C", "D"])
-
-if __name__ == "__main__":
-    unittest.main()
+def test_task_pipeline_iter():
+    filters = [create_priority_filter(5), create_status_filter("open")]
+    pipeline = TaskPipeline(filters)
+    assert list(pipeline) == filters

@@ -1,7 +1,6 @@
 # task-tracker-cli
 
-CLI-утилита для управления и фильтрации списка задач.  
-Лабораторная работа № 10, вариант 8 (Closure_2).
+CLI-утилита для управления и фильтрации списка задач. 
 
 ![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)

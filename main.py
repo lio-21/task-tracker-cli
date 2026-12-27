@@ -1,16 +1,15 @@
-"""Точка входа CLI-утилиты task-tracker-cli (ЛР №10, вариант 8)."""
+"""Точка входа CLI-утилиты task-tracker-cli."""
 
 import argparse
 import json
+import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 
-# Корень проекта и папка src — чтобы import tasktracker работал из любого места
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from tasktracker import TaskBoard, TaskPipeline, __version__
+from tasktracker import TaskBoard, TaskPipeline, __version__, setup_logging
 from tasktracker.factories import (
     create_priority_filter,
     create_status_filter,
@@ -18,20 +17,7 @@ from tasktracker.factories import (
     create_pipeline,
 )
 
-# Файл журнала работы программы (в Git не коммитится)
 LOG_FILE = PROJECT_ROOT / "data" / "app.log"
-
-def log_event(level: str, message: str) -> None:
-    """Дописывает строку с временной меткой в data/app.log."""
-    try:
-        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        line = f"[{timestamp}] [{level}] {message}\n"
-        with LOG_FILE.open("a", encoding="utf-8") as f:
-            f.write(line)
-    except OSError:
-        # Если лог записать нельзя — не роняем программу
-        pass
 
 def parse_args() -> argparse.Namespace:
     """Разбирает аргументы командной строки."""
@@ -39,49 +25,22 @@ def parse_args() -> argparse.Namespace:
         prog="task-tracker-cli",
         description="CLI-утилита для фильтрации и анализа списка задач (вариант 8).",
     )
-    parser.add_argument(
-        "-i", "--input",
-        required=True,
-        help="Путь к входному JSON-файлу со списком задач",
-    )
-    parser.add_argument(
-        "-o", "--output",
-        default="data/output.json",
-        help="Путь к выходному JSON-файлу (по умолчанию: data/output.json)",
-    )
+    parser.add_argument("-i", "--input", required=True, help="Путь к входному JSON-файлу со списком задач")
+    parser.add_argument("-o", "--output", default="data/output.json", help="Путь к выходному JSON-файлу")
     parser.add_argument(
         "-m", "--mode",
         choices=["process", "analyze", "stats"],
         default="process",
-        help="Режим работы: process, analyze или stats (по умолчанию: process)",
+        help="Режим работы: process, analyze или stats",
     )
-    parser.add_argument(
-        "-v", "--verbose",
-        action="store_true",
-        help="Подробный вывод шагов обработки",
-    )
-    parser.add_argument(
-        "--min-priority",
-        type=int,
-        default=None,
-        help="Оставить задачи с приоритетом не ниже указанного",
-    )
-    parser.add_argument(
-        "--status",
-        type=str,
-        default=None,
-        help="Оставить задачи с указанным статусом (например, open или done)",
-    )
-    parser.add_argument(
-        "--days-left",
-        type=int,
-        default=None,
-        help="Оставить задачи со сроком не больше указанного числа дней",
-    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="Подробный вывод (уровень DEBUG)")
+    parser.add_argument("--min-priority", type=int, default=None, help="Минимальный приоритет задачи")
+    parser.add_argument("--status", type=str, default=None, help="Статус задачи (open, done)")
+    parser.add_argument("--days-left", type=int, default=None, help="Максимум дней до срока")
     return parser.parse_args()
 
 def build_filters(args: argparse.Namespace) -> list:
-    """Собирает список фильтров из фабрик ЛР8 по аргументам CLI."""
+    """Собирает список фильтров из фабрик по аргументам CLI."""
     filters = []
     if args.min_priority is not None:
         filters.append(create_priority_filter(args.min_priority))
@@ -91,124 +50,97 @@ def build_filters(args: argparse.Namespace) -> list:
         filters.append(create_deadline_filter(args.days_left))
     return filters
 
-def load_data(input_path: Path) -> tuple[list | None, int]:
-    """Читает JSON-файл. Возвращает (данные, код_выхода).
-
-    При ошибке данные равны None, а код_выхода — 1 или 3.
-    """
+def load_data(input_path: Path, logger: logging.Logger) -> tuple[list | None, int]:
+    """Читает JSON-файл. Возвращает (данные, код выхода)."""
     if not input_path.exists():
-        msg = f"Файл не найден: {input_path.as_posix()}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Файл не найден: {input_path.as_posix()}")
         return None, 1
-
     if input_path.is_dir():
-        msg = f"Ожидался файл, но указана папка: {input_path.as_posix()}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Ожидался файл, но указана папка: {input_path.as_posix()}")
         return None, 1
 
     try:
         text = input_path.read_text(encoding="utf-8-sig")
     except PermissionError:
-        msg = f"Нет прав на чтение файла: {input_path.as_posix()}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Нет прав на чтение файла: {input_path.as_posix()}")
         return None, 1
     except OSError as e:
-        msg = f"Не удалось прочитать файл {input_path.as_posix()}: {e}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Не удалось прочитать файл {input_path.as_posix()}: {e}")
         return None, 1
 
     if text.strip() == "":
-        msg = f"Файл пустой: {input_path.as_posix()}"
-        log_event("WARNING", msg)
-        print(f"Предупреждение: {msg}. Продолжаю с пустым списком.")
+        logger.warning(f"Файл пустой: {input_path.as_posix()}. Продолжаю с пустым списком.")
         return [], 0
 
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:
-        msg = f"Ошибка формата JSON в файле {input_path.as_posix()}: {e}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Ошибка формата JSON в файле {input_path.as_posix()}: {e}")
         return None, 3
 
     if not isinstance(data, list):
-        msg = "Ошибка структуры: ожидался JSON-массив (список) задач."
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error("Ошибка структуры: ожидался JSON-массив (список) задач.")
         return None, 3
 
     for item in data:
         if not isinstance(item, dict):
-            msg = "Ошибка структуры: каждый элемент списка должен быть объектом (словарём)."
-            log_event("ERROR", msg)
-            print(f"Ошибка: {msg}")
+            logger.error("Ошибка структуры: каждый элемент списка должен быть объектом.")
             return None, 3
 
-    log_event("INFO", f"Загружен файл: {input_path.as_posix()} ({len(text)} символов)")
+    logger.info(f"Загружен файл: {input_path.as_posix()} ({len(text)} символов)")
     return data, 0
 
-def save_data(output_path: Path, data: list) -> int:
+def save_data(output_path: Path, data: list, logger: logging.Logger) -> int:
     """Записывает список задач в JSON. Возвращает код выхода (0 или 2)."""
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
     except OSError as e:
-        msg = f"Не удалось создать папку {output_path.parent.as_posix()}: {e}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Не удалось создать папку {output_path.parent.as_posix()}: {e}")
         return 2
 
     try:
         text = json.dumps(data, ensure_ascii=False, indent=2)
         output_path.write_text(text, encoding="utf-8")
     except PermissionError:
-        msg = f"Нет прав на запись файла: {output_path.as_posix()}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Нет прав на запись файла: {output_path.as_posix()}")
         return 2
     except OSError as e:
-        msg = f"Не удалось записать файл {output_path.as_posix()}: {e}"
-        log_event("ERROR", msg)
-        print(f"Ошибка: {msg}")
+        logger.error(f"Не удалось записать файл {output_path.as_posix()}: {e}")
         return 2
 
-    log_event("INFO", f"Сохранён файл: {output_path.as_posix()} ({len(data)} записей)")
+    logger.info(f"Сохранён файл: {output_path.as_posix()} ({len(data)} записей)")
     return 0
 
-def mode_process(data: list, args: argparse.Namespace) -> list:
+def mode_process(data: list, args: argparse.Namespace, logger: logging.Logger) -> list:
     """Режим process: прогоняет данные через конвейер фильтров."""
     filters = build_filters(args)
     if not filters:
-        print("Фильтры не заданы — возвращаю исходные данные без изменений.")
+        logger.warning("Фильтры не заданы — возвращаю исходные данные без изменений.")
         return data
 
     if args.verbose:
         processor = TaskPipeline(filters)
-        print(f"[VERBOSE] Фильтров в конвейере: {len(processor)}")
+        logger.debug(f"Фильтров в конвейере: {len(processor)}")
         return processor.process(data)
 
     return create_pipeline(filters)(data)
 
-def mode_analyze(data: list, args: argparse.Namespace) -> list:
+def mode_analyze(data: list, args: argparse.Namespace, logger: logging.Logger) -> list:
     """Режим analyze: применяет фильтры через TaskBoard и показывает историю."""
     filters = build_filters(args)
     board = TaskBoard(list(data))
 
     for f in filters:
-        if args.verbose:
-            print(f"[VERBOSE] Применяю фильтр: {f.__name__}")
+        logger.debug(f"Применяю фильтр: {f.__name__}")
         board(f)
 
-    print("=== Режим analyze ===")
-    print(board)
-    print(f"Количество задач после анализа: {len(board)}")
-    print(f"История операций: {board.history()}")
+    logger.info("=== Режим analyze ===")
+    logger.info(str(board))
+    logger.info(f"Количество задач после анализа: {len(board)}")
+    logger.info(f"История операций: {board.history()}")
     return list(board._tasks)
 
-def mode_stats(data: list, args: argparse.Namespace) -> list:
+def mode_stats(data: list, args: argparse.Namespace, logger: logging.Logger) -> list:
     """Режим stats: выводит сводную статистику по задачам."""
     filters = build_filters(args)
     actual = create_pipeline(filters)(data) if filters else data
@@ -221,40 +153,40 @@ def mode_stats(data: list, args: argparse.Namespace) -> list:
     days = [t.get("days_left", 0) for t in actual]
     min_days = min(days) if days else None
 
-    print("=== Режим stats ===")
-    print(f"Всего задач: {total}")
-    print(f"Открытых (open): {open_count}")
-    print(f"Выполненных (done): {done_count}")
-    print(f"Средний приоритет: {avg_priority:.2f}")
-    print(f"Минимальный срок (days_left): {min_days}")
+    logger.info("=== Режим stats ===")
+    logger.info(f"Всего задач: {total}")
+    logger.info(f"Открытых (open): {open_count}")
+    logger.info(f"Выполненных (done): {done_count}")
+    logger.info(f"Средний приоритет: {avg_priority:.2f}")
+    logger.info(f"Минимальный срок (days_left): {min_days}")
     return actual
 
 def main() -> int:
     """Связывает разбор аргументов, чтение, обработку и запись результата."""
     args = parse_args()
+    logger = setup_logging(LOG_FILE, verbose=args.verbose)
 
-    if args.verbose:
-        print(f"[VERBOSE] task-tracker-cli v{__version__}")
-        print(f"[VERBOSE] Входной файл: {args.input}")
-        print(f"[VERBOSE] Выходной файл: {args.output}")
-        print(f"[VERBOSE] Режим: {args.mode}")
+    logger.debug(f"task-tracker-cli v{__version__}")
+    logger.debug(f"Входной файл: {args.input}")
+    logger.debug(f"Выходной файл: {args.output}")
+    logger.debug(f"Режим: {args.mode}")
 
-    data, exit_code = load_data(Path(args.input))
+    data, exit_code = load_data(Path(args.input), logger)
     if exit_code != 0:
         return exit_code
 
     if args.mode == "process":
-        result = mode_process(data, args)
+        result = mode_process(data, args, logger)
     elif args.mode == "analyze":
-        result = mode_analyze(data, args)
+        result = mode_analyze(data, args, logger)
     else:
-        result = mode_stats(data, args)
+        result = mode_stats(data, args, logger)
 
-    save_code = save_data(Path(args.output), result)
+    save_code = save_data(Path(args.output), result, logger)
     if save_code != 0:
         return save_code
 
-    print(f"Готово. Результат сохранён в {args.output}")
+    logger.info(f"Готово. Результат сохранён в {args.output}")
     return 0
 
 if __name__ == "__main__":

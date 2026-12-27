@@ -1,15 +1,18 @@
 """Декораторы для логирования, подсчёта вызовов и повторов."""
 
 import functools
+import logging
 from typing import Callable
 
+logger = logging.getLogger(__name__)
+
 def log_calls(func: Callable) -> Callable:
-    """Декоратор: печатает аргументы вызова и результат функции."""
+    """Декоратор: логирует аргументы вызова и результат функции."""
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
-        print(f"[LOG] Вызов '{func.__name__}' с аргументами: {args}, {kwargs}")
+        logger.debug(f"Вызов '{func.__name__}' с аргументами: args={args}, kwargs={kwargs}")
         result = func(*args, **kwargs)
-        print(f"[LOG] Результат: {result}")
+        logger.debug(f"Результат '{func.__name__}': {result}")
         return result
     return wrapper
 
@@ -28,12 +31,12 @@ def retry(times: int = 3) -> Callable:
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
             last_exception = None
-            for i in range(times):
+            for attempt in range(times):
                 try:
                     return func(*args, **kwargs)
                 except Exception as e:
                     last_exception = e
-                    print(f"[RETRY] Попытка {i + 1} провалилось {e}")
+                    logger.warning(f"Попытка {attempt + 1}/{times} не удалась: {e}")
             raise last_exception
         return wrapper
     return decorator
